@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eş Anlamlı Kelimeler – 4. Sınıf | Oyun</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --chalk:#f7f7f5;
+      --board:#0f3f2f;
+      --board-deep:#0b3326;
+      --good:#22c55e;
+      --bad:#ef4444;
+      --accent:#86efac;
+      --gold:#facc15;
+    }
+    body{ font-family:'Quicksand',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; }
+    /* Chalkboard background with subtle grain */
+    .chalkboard{
+      background:
+        radial-gradient(1200px 800px at 10% 20%, rgba(255,255,255,0.03), transparent 60%),
+        radial-gradient(900px 600px at 90% 10%, rgba(255,255,255,0.03), transparent 60%),
+        radial-gradient(600px 400px at 30% 90%, rgba(255,255,255,0.025), transparent 60%),
+        repeating-linear-gradient(15deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 6px),
+        linear-gradient(#0f3f2f,#0b3326);
+      color: var(--chalk);
+    }
+    .chalk-card{
+      background:
+        radial-gradient(400px 200px at 20% 10%, rgba(255,255,255,0.06), transparent 60%),
+        radial-gradient(300px 150px at 80% 40%, rgba(255,255,255,0.05), transparent 60%),
+        linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.03) 60%, rgba(0,0,0,0.05)),
+        var(--board);
+      border: 2px dashed rgba(255,255,255,0.35);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06), 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .chalk-title{
+      text-shadow: 0 2px 0 rgba(0,0,0,0.25), 0 0 12px rgba(255,255,255,0.08);
+      letter-spacing: 0.5px;
+    }
+    .chalk{
+      text-shadow: 0 1px 0 rgba(0,0,0,0.2), 0 0 10px rgba(255,255,255,0.06);
+    }
+
+    /* Option tile states */
+    .option-tile{
+      background:
+        radial-gradient(250px 120px at 10% 20%, rgba(255,255,255,0.06), transparent 60%),
+        radial-gradient(240px 110px at 90% 80%, rgba(255,255,255,0.04), transparent 60%),
+        var(--board-deep);
+      border: 2px dashed rgba(255,255,255,0.28);
+      transition: transform .15s ease, box-shadow .2s ease, border-color .15s ease, background-color .2s ease, opacity .2s ease;
+      will-change: transform;
+    }
+    .option-tile:hover{ transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.35); }
+    .option-correct{ border-color: rgba(34,197,94,0.9) !important; box-shadow: 0 0 0 3px rgba(34,197,94,0.25), 0 12px 24px rgba(0,0,0,0.35) !important; }
+    .option-wrong{ border-color: rgba(239,68,68,0.9) !important; box-shadow: 0 0 0 3px rgba(239,68,68,0.25), 0 12px 24px rgba(0,0,0,0.35) !important; }
+    .shake{ animation: shake .25s linear 0s 2; }
+    @keyframes shake{
+      0%{ transform: translateX(0); } 25%{ transform: translateX(-4px); } 50%{ transform: translateX(4px); } 75%{ transform: translateX(-3px); } 100%{ transform: translateX(0); }
+    }
+
+    /* Toast */
+    .toast{ pointer-events:none; transform: translateY(10px) scale(.98); opacity:0; transition: all .25s ease; }
+    .toast.show{ transform: translateY(0) scale(1); opacity:1; }
+
+    /* Star styles */
+    .star path{ stroke: rgba(255,255,255,0.8); stroke-width: 2; }
+    .star.filled path{ fill: var(--gold); stroke: var(--gold); filter: drop-shadow(0 0 8px rgba(250,204,21,0.4)); }
+
+    /* Heart stroke to look chalky */
+    .heart path{ stroke: rgba(255,255,255,0.9); stroke-width: 2.2; }
+    .heart.filled path{ fill: rgba(255,255,255,0.92); }
+
+    /* Progress bar glow */
+    .glow{ box-shadow: 0 0 0 3px rgba(134,239,172,0.18), 0 8px 24px rgba(0,0,0,0.35), inset 0 0 24px rgba(134,239,172,0.12); }
+
+    /* Color chips behind option labels (chalk smears) */
+    .chip{
+      filter: blur(1px);
+      opacity: .85;
+    }
+  </style>
+</head>
+<body class="min-h-screen chalkboard flex items-center justify-center p-4">
+  <div class="w-full max-w-3xl">
+    <!-- Header / Stats -->
+    <header class="chalk-card rounded-2xl p-4 sm:p-5 mb-4 sm:mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold chalk-title">Eş Anlamlı Kelimeler</h1>
+          <p class="text-sm sm:text-base opacity-90">4. Sınıf | 16 Soru • 4 Can</p>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2" id="lives">
+            <!-- Hearts injected here -->
+          </div>
+          <div class="text-right">
+            <div class="text-xs opacity-80">Puan</div>
+            <div class="text-lg font-semibold"><span id="score">0</span> / 16</div>
+          </div>
+        </div>
+      </div>
+      <!-- Progress -->
+      <div class="mt-4">
+        <div class="w-full h-3 rounded-full bg-emerald-900/60 glow overflow-hidden">
+          <div id="progressBar" class="h-full bg-gradient-to-r from-emerald-300 via-emerald-400 to-emerald-200 rounded-full transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div class="mt-1 text-right text-xs opacity-90"><span id="qIndex">1</span>/16</div>
+      </div>
+    </header>
+
+    <!-- Question Card -->
+    <main class="chalk-card rounded-2xl p-5 sm:p-8">
+      <div class="mb-5 sm:mb-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-800/50 border border-emerald-500/40 text-emerald-200 text-xs sm:text-sm">
+          <span>Konusu</span>
+          <span class="font-semibold">Eş Anlamlı Kelimeler</span>
+        </div>
+        <h2 id="question" class="mt-3 sm:mt-4 text-xl sm:text-2xl font-bold chalk-title leading-snug">
+          Hazırsan başlayalım!
+        </h2>
+      </div>
+
+      <!-- Options -->
+      <div id="options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <!-- Options injected here -->
+      </div>
+
+      <!-- Helper note -->
+      <p class="mt-5 text-sm opacity-80">
+        Bir seçeneğe dokun; cevaplandıktan sonra otomatik olarak sonraki soruya geçeceksin.
+      </p>
+    </main>
+
+    <!-- Toast -->
+    <div id="toast" class="toast fixed left-1/2 -translate-x-1/2 bottom-6 px-4 py-3 rounded-xl text-base font-semibold shadow-lg chalk-card border border-white/30"></div>
+
+    <!-- Result Modal -->
+    <div id="result" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+      <div class="chalk-card rounded-3xl max-w-lg w-full p-6 sm:p-8 relative">
+        <h3 class="text-2xl sm:text-3xl font-bold chalk-title text-center">Sınav Sonucu</h3>
+
+        <div class="mt-4 flex justify-center gap-3 sm:gap-4" id="stars">
+          <!-- Stars injected here -->
+        </div>
+
+        <div class="mt-6 grid grid-cols-2 gap-4 text-center">
+          <div class="rounded-2xl p-4 border border-white/30 bg-emerald-900/40">
+            <div class="text-sm opacity-90">Doğru</div>
+            <div id="rightCount" class="text-2xl font-bold text-emerald-300">0</div>
+          </div>
+          <div class="rounded-2xl p-4 border border-white/30 bg-red-900/30">
+            <div class="text-sm opacity-90">Yanlış</div>
+            <div id="wrongCount" class="text-2xl font-bold text-red-300">0</div>
+          </div>
+        </div>
+
+        <div class="mt-6 rounded-2xl p-4 border border-white/30 bg-emerald-900/40">
+          <div class="text-center">
+            <div class="text-sm opacity-90">Toplam Puan</div>
+            <div class="text-3xl font-extrabold"><span id="finalScore">0</span> / 16</div>
+          </div>
+          <div class="mt-4 w-full h-3 rounded-full bg-emerald-900/60 glow overflow-hidden">
+            <div id="finalProgress" class="h-full bg-gradient-to-r from-emerald-300 via-emerald-400 to-emerald-200 rounded-full transition-all duration-500" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-col sm:flex-row gap-3">
+          <button id="retryBtn" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-semibold transition">
+            ↻ Tekrar Oyna
+          </button>
+          <button id="closeBtn" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-700/60 hover:bg-emerald-700 text-white font-semibold transition">
+            Kapat
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Game data
+    const MAX_LIVES = 4;
+    const TOTAL_QUESTIONS = 16;
+
+    const QUESTIONS = [
+      { q: '"mutlu" kelimesinin eş anlamlısı hangisi?', a: 'sevinçli', options: ['sevinçli','üzgün','korkmuş','yorgun'] },
+      { q: '"küçük" kelimesinin eş anlamlısı hangisi?', a: 'ufak', options: ['ufak','geniş','uzun','sert'] },
+      { q: '"büyük" kelimesinin eş anlamlısı hangisi?', a: 'kocaman', options: ['kocaman','ince','dar','soğuk'] },
+      { q: '"hızlı" kelimesinin eş anlamlısı hangisi?', a: 'çabuk', options: ['çabuk','yavaş','geç','tembel'] },
+      { q: '"yavaş" kelimesinin eş anlamlısı hangisi?', a: 'ağır', options: ['ağır','hızlı','çabuk','canlı'] },
+      { q: '"akıllı" kelimesinin eş anlamlısı hangisi?', a: 'zeki', options: ['zeki','şaşkın','tembel','sabırsız'] },
+      { q: '"güzel" kelimesinin eş anlamlısı hangisi?', a: 'hoş', options: ['hoş','kötü','çirkin','sıkıcı'] },
+      { q: '"korkmak" kelimesinin eş anlamlısı hangisi?', a: 'ürkmek', options: ['ürkmek','sevinmek','gülmek','dinlenmek'] },
+      { q: '"yardım" kelimesinin eş anlamlısı hangisi?', a: 'destek', options: ['destek','engel','sorun','kavga'] },
+      { q: '"dost" kelimesinin eş anlamlısı hangisi?', a: 'arkadaş', options: ['arkadaş','düşman','yabancı','tanımadık'] },
+      { q: '"temiz" kelimesinin eş anlamlısı hangisi?', a: 'pak', options: ['pak','kirli','paslı','bulanık'] },
+      { q: '"hemen" kelimesinin eş anlamlısı hangisi?', a: 'derhal', options: ['derhal','sonra','geç','azıcık'] },
+      { q: '"yorgun" kelimesinin eş anlamlısı hangisi?', a: 'bitkin', options: ['bitkin','dinç','canlı','enerjik'] },
+      { q: '"neşeli" kelimesinin eş anlamlısı hangisi?', a: 'şen', options: ['şen','kızgın','kırgın','üzgün'] },
+      { q: '"öğrenci" kelimesinin eş anlamlısı hangisi?', a: 'talebe', options: ['talebe','öğretmen','müdür','misafir'] },
+      { q: '"ev" kelimesinin eş anlamlısı hangisi?', a: 'konut', options: ['konut','bahçe','sokak','okul'] },
+    ];
+
+    // Utility: shuffle array shallow copy
+    function shuffle(arr){
+      const a = arr.slice();
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+
+    // State
+    let current = 0;
+    let lives = MAX_LIVES;
+    let score = 0;
+    let locked = false; // prevent double clicks
+
+    // Elements
+    const qEl = document.getElementById('question');
+    const optsEl = document.getElementById('options');
+    const scoreEl = document.getElementById('score');
+    const qIndexEl = document.getElementById('qIndex');
+    const progressBar = document.getElementById('progressBar');
+    const livesEl = document.getElementById('lives');
+    const toastEl = document.getElementById('toast');
+
+    const resultEl = document.getElementById('result');
+    const starsEl = document.getElementById('stars');
+    const rightCountEl = document.getElementById('rightCount');
+    const wrongCountEl = document.getElementById('wrongCount');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalProgressEl = document.getElementById('finalProgress');
+    const retryBtn = document.getElementById('retryBtn');
+    const closeBtn = document.getElementById('closeBtn');
+
+    // Color set for option accents
+    const colorChips = [
+      { from:'#fb7185', to:'#fda4af' }, // rose
+      { from:'#f59e0b', to:'#fbbf24' }, // amber
+      { from:'#34d399', to:'#86efac' }, // emerald
+      { from:'#38bdf8', to:'#7dd3fc' }, // sky
+      { from:'#a78bfa', to:'#c4b5fd' }, // violet
+      { from:'#f472b6', to:'#f9a8d4' }, // pink
+      { from:'#22d3ee', to:'#67e8f9' }, // cyan
+      { from:'#f97316', to:'#fb923c' }, // orange
+    ];
+
+    function renderLives(){
+      livesEl.innerHTML = '';
+      for(let i=0;i<MAX_LIVES;i++){
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('width','26');
+        svg.setAttribute('height','26');
+        svg.classList.add('heart');
+        if(i < lives) svg.classList.add('filled');
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d','M12.1 8.64l-.1.1-.1-.1C10.14 6.86 7.4 6.86 5.64 8.62c-1.76 1.76-1.76 4.6 0 6.36l.1.1L12 21l6.26-5.92.1-.1c1.76-1.76 1.76-4.6 0-6.36-1.76-1.76-4.5-1.76-6.26 0z');
+        path.setAttribute('fill','none');
+        svg.appendChild(path);
+        livesEl.appendChild(svg);
+      }
+    }
+
+    function showToast(text, ok=true){
+      toastEl.textContent = text;
+      toastEl.style.color = ok ? 'var(--good)' : 'var(--bad)';
+      toastEl.classList.add('show');
+      setTimeout(()=> toastEl.classList.remove('show'), 900);
+    }
+
+    function updateHeader(){
+      scoreEl.textContent = score;
+      qIndexEl.textContent = Math.min(current+1, TOTAL_QUESTIONS);
+      const pct = Math.round((current)/TOTAL_QUESTIONS * 100);
+      progressBar.style.width = pct + '%';
+      renderLives();
+    }
+
+    function renderQuestion(){
+      locked = false;
+      updateHeader();
+
+      const item = QUESTIONS[current];
+      qEl.textContent = item.q;
+
+      // build options
+      const shuffled = shuffle(item.options);
+      optsEl.innerHTML = '';
+
+      shuffled.forEach((txt, idx)=>{
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-tile w-full text-left rounded-2xl p-4 sm:p-5 transition group focus:outline-none';
+        btn.setAttribute('data-correct', String(txt === item.a));
+        btn.setAttribute('data-index', idx);
+
+        const chip = colorChips[idx % colorChips.length];
+        const chipEl = document.createElement('div');
+        chipEl.className = 'chip absolute -inset-0.5 rounded-2xl -z-10 opacity-0 group-hover:opacity-100 transition';
+        chipEl.style.background = `radial-gradient(80% 60% at 10% 20%, ${chip.from}22, transparent 60%), radial-gradient(80% 60% at 90% 70%, ${chip.to}22, transparent 60%)`;
+
+        const inner = document.createElement('div');
+        inner.className = 'relative flex items-center gap-3';
+
+        const badge = document.createElement('span');
+        badge.className = 'shrink-0 px-2.5 py-1 rounded-lg text-sm font-bold';
+        badge.style.color = '#0b3326';
+        badge.style.background = `linear-gradient(135deg, ${chip.from}, ${chip.to})`;
+        badge.textContent = String.fromCharCode(65 + idx); // A,B,C,D
+
+        const text = document.createElement('span');
+        text.className = 'chalk text-base sm:text-lg';
+        text.textContent = txt;
+
+        inner.appendChild(badge);
+        inner.appendChild(text);
+        btn.appendChild(inner);
+        btn.appendChild(chipEl);
+
+        btn.addEventListener('click', onChoose);
+        optsEl.appendChild(btn);
+      });
+    }
+
+    function onChoose(e){
+      if(locked) return;
+      locked = true;
+
+      const target = e.currentTarget;
+      const isCorrect = target.getAttribute('data-correct') === 'true';
+
+      // mark choices
+      const all = Array.from(optsEl.querySelectorAll('button'));
+      all.forEach(b => b.disabled = true);
+
+      if(isCorrect){
+        target.classList.add('option-correct');
+        score++;
+        showToast('Doğru! ✔️', true);
+      }else{
+        target.classList.add('option-wrong','shake');
+        lives = Math.max(0, lives - 1);
+        showToast('Yanlış! ✖️', false);
+      }
+
+      // Move on or finish
+      setTimeout(()=>{
+        current++;
+        if(lives <= 0 || current >= TOTAL_QUESTIONS){
+          finish();
+        }else{
+          renderQuestion();
+        }
+      }, 900);
+    }
+
+    function starFill(score){
+      // 0-8 => 1, 9-13 => 2, 14-16 => 3
+      if(score >= 14) return 3;
+      if(score >= 9) return 2;
+      if(score >= 1) return 1;
+      return 0;
+    }
+
+    function buildStars(n){
+      starsEl.innerHTML = '';
+      for(let i=0;i<3;i++){
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('width','42');
+        svg.setAttribute('height','42');
+        svg.classList.add('star');
+        if(i < n) svg.classList.add('filled');
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d','M12 2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.6L12 17.8 6.1 20.3l1.2-6.6-4.9-4.7 6.7-.9L12 2z');
+        svg.appendChild(path);
+        starsEl.appendChild(svg);
+      }
+    }
+
+    function finish(){
+      // Fill header final progress
+      progressBar.style.width = '100%';
+
+      // Populate results
+      const wrong = Math.min(TOTAL_QUESTIONS, TOTAL_QUESTIONS - score);
+      rightCountEl.textContent = score;
+      wrongCountEl.textContent = wrong;
+      finalScoreEl.textContent = score;
+      finalProgressEl.style.width = Math.round((score/TOTAL_QUESTIONS)*100) + '%';
+
+      buildStars(starFill(score));
+
+      // Show result
+      resultEl.classList.remove('hidden');
+      resultEl.classList.add('flex');
+    }
+
+    function resetGame(){
+      current = 0;
+      lives = MAX_LIVES;
+      score = 0;
+      resultEl.classList.add('hidden');
+      resultEl.classList.remove('flex');
+      renderQuestion();
+    }
+
+    retryBtn.addEventListener('click', (e)=>{ e.preventDefault(); resetGame(); });
+    closeBtn.addEventListener('click', (e)=>{ e.preventDefault(); resetGame(); });
+
+    // Init
+    renderLives();
+    renderQuestion();
+  </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9828dcda33411e23',t:'MTc1ODQ1MDM2OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
